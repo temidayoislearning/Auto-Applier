@@ -1,0 +1,65 @@
+# Copy to config.yaml (`python -m applier init`) and fill in your details.
+
+profile:
+  first_name: Jane
+  last_name: Doe
+  preferred_name: ""
+  email: jane.doe@example.edu
+  phone: "+1 555 555 5555"
+  location: "Hamilton, NY"            # city, state you live in
+  linkedin: https://www.linkedin.com/in/janedoe
+  github: https://github.com/janedoe
+  website: ""
+  school: Colgate University
+  degree: "Bachelor's"
+  major: Computer Science
+  gpa: "3.8"
+  graduation: "May 2028"
+  how_did_you_hear: "Online job board"
+  resume_pdf: ~/Documents/resume.pdf  # uploaded to every application
+  # Extra facts for Claude to use when answering free-text questions
+  # (projects, skills, clubs, why you like internships in X, etc.)
+  extra_context: |
+    Skills: Python, Java, SQL, React. Built a course-scheduling web app used by 600 students.
+
+# Fixed answers for common screening questions.
+# Keys are regular expressions matched (case-insensitive) against the question text.
+# The first match wins. These are used BEFORE asking Claude, and they are the only
+# source for legal/eligibility answers (Claude will not guess those).
+answers:
+  "authori[sz]ed to work": "Yes"
+  "sponsor": "No"
+  "18 years": "Yes"
+  "relocat": "Yes"
+  "previously (worked|been employed|applied)": "No"
+  "gender|sex\\b": "Decline to self-identify"
+  "hispanic|latino": "Decline to self-identify"
+  "race|ethnic": "Decline to self-identify"
+  "veteran": "I am not a protected veteran"
+  "disabilit": "I do not want to answer"
+  "pronoun": "Prefer not to say"
+  "start date|available to start": "June 2027"
+
+search:
+  terms: ["Summer 2027"]           # matches the `terms` field on listings
+  categories: ["Software", "AI/ML/Data", "Quant"]  # empty list = any
+  title_include: ["software", "engineer", "developer", "data", "machine learning", "ml", "ai"]
+  title_exclude: ["phd", "master", "mba", "hardware", "mechanical", "electrical"]
+  locations: ["NY", "New York", "Remote", "Boston", "MA"]  # substring match; empty = any
+  needs_sponsorship: false         # true drops postings that say no sponsorship / citizens only
+  max_age_days: 30
+  exclude_companies: []
+  # Only ATSs the bot can fill. Others are saved with status "manual".
+  ats: ["greenhouse", "lever", "ashby"]
+
+apply:
+  # review: bot fills the form, YOU check it and click submit (recommended).
+  # auto:   bot clicks submit when every required field is answered.
+  mode: review
+  daily_limit: 15
+  headless: false
+  cover_letter: true               # write a tailored cover letter when the form asks for one
+
+claude:
+  enabled: true                    # needs ANTHROPIC_API_KEY (or `ant auth login`)
+  model: claude-opus-5-5
