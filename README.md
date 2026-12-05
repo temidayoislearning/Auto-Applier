@@ -7,7 +7,7 @@ By default you check each form and click submit yourself. An optional mode submi
 
 1. **Discover**: pulls about 17k postings from the community-maintained
    [SimplifyJobs internship list](https://github.com/SimplifyJobs/Summer2026-Internships), then filters them by
-   term, category, title keywords, location, sponsorship and posting age.
+   term, category, title keywords, US-only, location, sponsorship and posting age.
 2. **Queue**: postings on **Greenhouse, Lever and Ashby** (about 20% of listings) are queued for the bot.
    Workday, company career sites and similar need an account per company, so those are tracked as `manual`.
 3. **Apply**: opens each posting in Chromium and scans every form field. Each field's question is answered in this order:

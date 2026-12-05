@@ -6,11 +6,11 @@ profile:
   preferred_name: ""
   email: jane.doe@example.edu
   phone: "+1 555 555 5555"
-  location: "Hamilton, NY"            # city, state you live in
+  location: "Springfield, IL"            # city, state you live in
   linkedin: https://www.linkedin.com/in/janedoe
   github: https://github.com/janedoe
   website: ""
-  school: Colgate University
+  school: State University
   degree: "Bachelor's"
   major: Computer Science
   gpa: "3.8"
@@ -42,12 +42,16 @@ answers:
 
 search:
   terms: ["Summer 2027"]           # matches the `terms` field on listings
-  categories: ["Software", "AI/ML/Data", "Quant"]  # empty list = any
-  title_include: ["software", "engineer", "developer", "data", "machine learning", "ml", "ai"]
-  title_exclude: ["phd", "master", "mba", "hardware", "mechanical", "electrical"]
-  locations: ["NY", "New York", "Remote", "Boston", "MA"]  # substring match; empty = any
+  # Listing categories: Software, Software Engineering, Hardware, AI/ML/Data, Quant, Product. Empty list = any.
+  categories: ["Software", "Software Engineering", "Hardware", "AI/ML/Data"]
+  # Title must contain one of these (matched at word starts: "engineer" also matches "Engineering").
+  title_include: ["engineer", "develop", "software", "swe", "sde", "firmware", "embedded", "programmer"]
+  title_exclude: ["phd", "ph.d", "master", "mba", "graduate", "data scientist", "data analyst", "analyst",
+                  "research scientist", "product manager", "sales", "marketing"]
+  us_only: true                    # drop postings whose locations are all outside the US
+  locations: []                    # substring match, e.g. ["NYC", "Boston", "Remote"]; empty = anywhere
   needs_sponsorship: false         # true drops postings that say no sponsorship / citizens only
-  max_age_days: 30
+  max_age_days: 60
   exclude_companies: []
   # Only ATSs the bot can fill. Others are saved with status "manual".
   ats: ["greenhouse", "lever", "ashby"]

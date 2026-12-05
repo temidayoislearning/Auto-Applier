@@ -46,8 +46,22 @@ def _any_sub(needles, haystack: str) -> bool:
 
 
 def _word_match(needles, haystack: str) -> bool:
+    """Match at word starts, so "engineer" also matches "Engineering"."""
     h = haystack.lower()
-    return any(re.search(rf"\b{re.escape(n.lower())}\b", h) for n in needles)
+    return any(re.search(rf"\b{re.escape(n.lower())}", h) for n in needles)
+
+
+NON_US = re.compile(
+    r"\b(canada|uk|united kingdom|england|scotland|ireland|india|germany|france|netherlands|spain|italy|poland|"
+    r"switzerland|sweden|denmark|israel|singapore|china|hong kong|japan|korea|taiwan|australia|mexico|brazil|"
+    r"philippines|vietnam|romania|czechia|portugal|uae)\b|\b(on|bc|qc|ab)$",
+    re.I,
+)
+
+
+def in_us(locations: list[str]) -> bool:
+    """True when at least one location is (or could be) in the US."""
+    return not locations or any(not NON_US.search(loc.strip()) for loc in locations)
 
 
 def matches(job: dict, s: dict) -> bool:
@@ -61,6 +75,8 @@ def matches(job: dict, s: dict) -> bool:
     if s.get("title_include") and not _word_match(s["title_include"], title):
         return False
     if s.get("title_exclude") and _word_match(s["title_exclude"], title):
+        return False
+    if s.get("us_only") and not in_us(job.get("locations") or []):
         return False
     if s.get("locations"):
         locs = " | ".join(job.get("locations") or [])
