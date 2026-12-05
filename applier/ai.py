@@ -37,6 +37,7 @@ class Claude:
     def __init__(self, cfg: dict, resume: str):
         self.client = anthropic.Anthropic()
         self.model = cfg["claude"].get("model", "claude-opus-5-5")
+        self.disabled = False
         p = dict(cfg["profile"])
         p.pop("resume_pdf", None)
         self.system = [
@@ -49,6 +50,8 @@ class Claude:
         ]
 
     def _call(self, prompt: str, effort: str, schema: dict | None = None) -> str | None:
+        if self.disabled:
+            return None
         output_config: dict = {"effort": effort}
         if schema:
             output_config["format"] = {"type": "json_schema", "schema": schema}
@@ -62,6 +65,10 @@ class Claude:
                 betas=[FALLBACK_BETA],
                 fallbacks="default",
             )
+        except anthropic.AuthenticationError:
+            print("[claude] API key missing or invalid; turning Claude off for the rest of this run")
+            self.disabled = True
+            return None
         except anthropic.RateLimitError:
             print("[claude] rate limited; leaving this field for you")
             return None
@@ -70,6 +77,10 @@ class Claude:
             return None
         except anthropic.APIConnectionError:
             print("[claude] network error")
+            return None
+        except Exception as e:  # e.g. no credentials configured at all
+            print(f"[claude] unavailable ({e}); turning Claude off for the rest of this run")
+            self.disabled = True
             return None
         if resp.stop_reason in ("refusal", "max_tokens"):
             return None

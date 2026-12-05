@@ -1,0 +1,12 @@
+Dear Hiring Team,
+
+I'm excited to apply for the {role} position at {company}. I'm a {major} student at {school}, and I'm happiest when I'm building, wiring, programming and testing physical systems.
+
+[Paragraph 1: your strongest hands-on project. What it was, what you personally built (mechanical, wiring, code), and what you learned from testing and fixing it.]
+
+[Paragraph 2: a second project or skill set, such as robotics, CAD/3D modeling or sensors, and the tools you used.]
+
+I'd love to bring that same hands-on approach to {company}. Thank you for considering my application.
+
+Sincerely,
+{name}

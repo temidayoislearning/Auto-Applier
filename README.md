@@ -38,8 +38,20 @@ By default you check each form and click submit yourself. An optional mode submi
 pip install -r requirements.txt
 playwright install chromium
 export ANTHROPIC_API_KEY=sk-ant-...      # or `ant auth login`
-python -m applier init                   # creates config.yaml; edit it
+python -m applier init                   # creates config.yaml and cover_letter.txt; edit both
 ```
+
+## Running without an API key
+
+Claude is optional. Set `claude: enabled: false` in `config.yaml` (or leave it on: with no valid key
+the tool turns Claude off with a warning and carries on).
+
+- Everything except essay answers and tailored cover letters works the same.
+- **Cover letters** come from `cover_letter.txt` (`init` creates a starter). Write it once and use
+  `{company}`, `{role}`, `{name}`, `{school}`, `{major}` and `{date}`, which get filled in per application.
+  The tool won't use it until you've replaced the `[bracketed instructions]`.
+- **Essay questions** are answered from the commented examples in `answers:` in `config.yaml` when the
+  question matches. Anything else is left blank and flagged so you can write it in the browser before submitting.
 
 ## Usage
 

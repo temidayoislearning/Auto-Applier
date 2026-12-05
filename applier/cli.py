@@ -10,12 +10,15 @@ from . import config, db, sources
 
 
 def cmd_init(args):
-    dst = config.ROOT / "config.yaml"
-    if dst.exists():
-        print(f"{dst} already exists.")
-        return
-    shutil.copy(config.ROOT / "config.example.yaml", dst)
-    print(f"Created {dst}. Fill in your profile, answers and search preferences.")
+    for name in ("config", "cover_letter"):
+        ext = ".yaml" if name == "config" else ".txt"
+        dst = config.ROOT / f"{name}{ext}"
+        if dst.exists():
+            print(f"{dst} already exists; left it alone.")
+            continue
+        shutil.copy(config.ROOT / f"{name}.example{ext}", dst)
+        print(f"Created {dst}.")
+    print("Fill in config.yaml (profile, answers, search) and write your letter in cover_letter.txt.")
 
 
 def cmd_discover(args):

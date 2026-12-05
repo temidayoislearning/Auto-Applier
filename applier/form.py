@@ -155,7 +155,7 @@ class Filler:
         cached = db.get_answer(self.con, norm(q))
         if cached and (not options or all(best_option(a, options) for a in cached)):
             return cached, "saved"
-        if self.claude:
+        if self.claude and not self.claude.disabled:
             ans, confident = self.claude.answer(q, options, multi, self.job, self.jd)
             if ans and confident:
                 return ans, "claude"
@@ -186,7 +186,7 @@ class Filler:
                 path = self.cover_letter_fn(as_file=True)
                 if path:
                     self._loc(frame, f["id"]).set_input_files(path)
-                    self.res.filled.append((q, "cover_letter.txt", "claude"))
+                    self.res.filled.append((q, "cover letter file", getattr(self.cover_letter_fn, "source", "claude")))
                 elif f["required"]:
                     self.res.unresolved.append((q, True))
             elif re.search(r"resume|cv\b|curriculum", ql) or f["required"]:
@@ -201,7 +201,7 @@ class Filler:
             text = self.cover_letter_fn(as_file=False)
             if text:
                 self._loc(frame, f["id"]).fill(text)
-                self.res.filled.append((q, text[:60] + "...", "claude"))
+                self.res.filled.append((q, text[:60] + "...", getattr(self.cover_letter_fn, "source", "claude")))
             elif f["required"]:
                 self.res.unresolved.append((q, True))
             return

@@ -39,6 +39,10 @@ answers:
   "disabilit": "I do not want to answer"
   "pronoun": "Prefer not to say"
   "start date|available to start": "June 2027"
+  # Essay questions (used word for word, so keep them general). Without a Claude key these are your
+  # only automatic essay answers; anything unmatched is left blank for you to write in the browser.
+  # "why (are you interested|do you want)": "I want hands-on engineering experience building and testing real systems..."
+  # "describe a project|tell us about a project": "I built ..."
 
 search:
   terms: ["Summer 2027"]           # matches the `terms` field on listings
@@ -128,8 +132,11 @@ apply:
   mode: review
   daily_limit: 15
   headless: false
-  cover_letter: true               # write a tailored cover letter when the form asks for one
+  cover_letter: true               # attach a cover letter when the form asks for one
+  # Your own letter, used when Claude is off (or fails). Placeholders: {company} {role} {name}
+  # {first_name} {last_name} {school} {major} {date}. `python -m applier init` creates a starter.
+  cover_letter_template: cover_letter.txt
 
 claude:
-  enabled: true                    # needs ANTHROPIC_API_KEY (or `ant auth login`)
+  enabled: true                    # needs ANTHROPIC_API_KEY; set false to run without one
   model: claude-opus-5-5

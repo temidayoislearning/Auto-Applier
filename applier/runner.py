@@ -5,11 +5,13 @@ import json
 import os
 import re
 import time
+from datetime import date
+from pathlib import Path
 
 from playwright.sync_api import TimeoutError as PWTimeout, sync_playwright
 
 from . import db
-from .config import DATA, resume_text
+from .config import DATA, ROOT, resume_text
 from .form import Filler
 
 CLOSED_RE = re.compile(
@@ -55,7 +57,12 @@ def run(cfg, con, limit: int | None, job_id: str | None, mode: str | None, dry_r
     if cfg["claude"].get("enabled"):
         from .ai import Claude
 
-        claude = Claude(cfg, resume_text(cfg))
+        try:
+            claude = Claude(cfg, resume_text(cfg))
+        except Exception as e:
+            print(f"[claude] disabled for this run: {e}")
+    if not claude:
+        print("Claude is off: essay questions are left blank for you, and cover letters come from your template.")
 
     shots = DATA / "screenshots"
     logs = DATA / "logs"
@@ -86,6 +93,38 @@ def run(cfg, con, limit: int | None, job_id: str | None, mode: str | None, dry_r
             if outcome in ("applied", "submitted_by_bot"):
                 done += 1
         ctx.close()
+
+
+def template_letter(cfg, job) -> str | None:
+    """Your own cover letter with {company}, {role}, {name}... filled in."""
+    path = cfg["apply"].get("cover_letter_template")
+    if not path:
+        return None
+    path = Path(os.path.expanduser(path))
+    if not path.is_absolute():
+        path = ROOT / path
+    if not path.exists():
+        print(f"    [warn] cover letter template not found: {path}")
+        return None
+    p = cfg["profile"]
+    values = {
+        "company": job["company"],
+        "role": job["title"],
+        "first_name": p.get("first_name", ""),
+        "last_name": p.get("last_name", ""),
+        "name": f"{p.get('first_name', '')} {p.get('last_name', '')}".strip(),
+        "school": p.get("school", ""),
+        "major": p.get("major", ""),
+        "date": date.today().strftime("%B %d, %Y").replace(" 0", " "),
+    }
+    text = path.read_text()
+    if re.search(r"\[[^\]]{10,}\]", text):
+        print(f"    [warn] {path.name} still has [bracketed instructions]; edit it before it can be used")
+        return None
+    unknown = set(re.findall(r"\{(\w+)\}", text)) - values.keys()
+    if unknown:
+        print(f"    [warn] unknown placeholders left as-is in your template: {', '.join(sorted(unknown))}")
+    return re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), text).strip()
 
 
 def fit_hits(cfg, jd: str) -> list[str]:
@@ -122,11 +161,20 @@ def apply_one(page, cfg, con, claude, job, mode, dry_run, shots, logs) -> str:
     letter_cache: dict = {}
 
     def cover_letter(as_file: bool):
-        if not (cfg["apply"].get("cover_letter") and claude):
+        if not cfg["apply"].get("cover_letter"):
             return None
         if "text" not in letter_cache:
-            print("    writing cover letter...")
-            letter_cache["text"] = claude.cover_letter(job, jd, fit)
+            text = None
+            if claude and not claude.disabled:
+                print("    writing cover letter...")
+                text = claude.cover_letter(job, jd, fit)
+                cover_letter.source = "claude"
+            if not text:
+                text = template_letter(cfg, job)
+                cover_letter.source = "template"
+                if text:
+                    print("    using your cover letter template")
+            letter_cache["text"] = text
         text = letter_cache["text"]
         if not text or not as_file:
             return text
