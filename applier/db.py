@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     company TEXT, title TEXT, url TEXT, ats TEXT,
     locations TEXT, terms TEXT, category TEXT,
     date_posted INTEGER,
-    status TEXT,           -- queued | manual | applied | submitted_by_bot | skipped | closed | failed | needs_review
+    status TEXT,           -- queued | manual | research | applied | submitted_by_bot | skipped | closed | failed | needs_review
     note TEXT,
     updated_at INTEGER
 );
@@ -28,19 +28,27 @@ def connect() -> sqlite3.Connection:
     con = sqlite3.connect(DATA / "applier.db")
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
+    cols = {r[1] for r in con.execute("PRAGMA table_info(jobs)")}
+    for col, typ in (("score", "INTEGER DEFAULT 0"), ("why", "TEXT DEFAULT ''")):
+        if col not in cols:
+            con.execute(f"ALTER TABLE jobs ADD COLUMN {col} {typ}")
     return con
 
 
-def upsert_job(con, job: dict, status: str) -> bool:
-    """Insert a job if new. Returns True when inserted."""
+def upsert_job(con, job: dict, status: str, score: int = 0, why: str = "") -> bool:
+    """Insert a job if new (and refresh its score either way). Returns True when inserted."""
     cur = con.execute(
-        "INSERT OR IGNORE INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT OR IGNORE INTO jobs (id, company, title, url, ats, locations, terms, category,"
+        " date_posted, status, note, updated_at, score, why) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (
             job["id"], job["company_name"], job["title"], job["url"], job["ats"],
             json.dumps(job.get("locations", [])), json.dumps(job.get("terms", [])),
-            job.get("category"), job.get("date_posted"), status, "", int(time.time()),
+            job.get("category"), job.get("date_posted"), status, job.get("note", ""), int(time.time()),
+            score, why,
         ),
     )
+    if cur.rowcount == 0:
+        con.execute("UPDATE jobs SET score=?, why=? WHERE id=?", (score, why, job["id"]))
     return cur.rowcount > 0
 
 

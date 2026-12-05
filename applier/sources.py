@@ -64,7 +64,11 @@ def in_us(locations: list[str]) -> bool:
     return not locations or any(not NON_US.search(loc.strip()) for loc in locations)
 
 
+UNDERGRAD_DEGREES = {"Bachelor's", "Associate's"}
+
+
 def matches(job: dict, s: dict) -> bool:
+    """Hard filters: a posting failing any of these is never shown."""
     if not job.get("active") or not job.get("is_visible", True):
         return False
     title = job.get("title", "")
@@ -75,6 +79,9 @@ def matches(job: dict, s: dict) -> bool:
     if s.get("title_include") and not _word_match(s["title_include"], title):
         return False
     if s.get("title_exclude") and _word_match(s["title_exclude"], title):
+        return False
+    degrees = set(job.get("degrees") or [])
+    if s.get("require_undergrad") and degrees and not degrees & UNDERGRAD_DEGREES:
         return False
     if s.get("us_only") and not in_us(job.get("locations") or []):
         return False
@@ -91,3 +98,26 @@ def matches(job: dict, s: dict) -> bool:
     if job.get("company_name", "").lower() in {c.lower() for c in s.get("exclude_companies", [])}:
         return False
     return True
+
+
+def score(job: dict, s: dict) -> tuple[int, str] | None:
+    """Rank a posting by your priority groups. None = matches no group (skip it)."""
+    title = job.get("title", "")
+    groups = s.get("priorities") or []
+    best = next((g for g in sorted(groups, key=lambda g: -g["score"]) if _word_match(g["keywords"], title)), None)
+    if groups and not best:
+        return None
+    total = best["score"] if best else 0
+    why = [best["name"]] if best else []
+    locs = " | ".join(job.get("locations") or [])
+    for b in s.get("bonuses") or []:
+        if b.get("only_for") and (not best or best["name"] not in b["only_for"]):
+            continue
+        hit = _any_sub(b["locations"], locs) if "locations" in b else _word_match(b["keywords"], title)
+        if hit:
+            total += b["score"]
+            why.append(b["name"])
+    # newer postings first among equals: up to +10 for the last 10 days
+    age_days = (time.time() - (job.get("date_posted") or 0)) / 86400
+    total += max(0, 10 - int(age_days))
+    return total, ", ".join(why)

@@ -100,7 +100,7 @@ def best_option(answer: str, options: list[str]) -> str | None:
         if a in o.lower():
             return o
     score, opt = max((SequenceMatcher(None, a, o.lower()).ratio(), o) for o in options)
-    return opt if score > 0.6 else None
+    return opt if score >= 0.85 else None  # only near-identical wording (punctuation, case)
 
 
 PROFILE_RULES = [

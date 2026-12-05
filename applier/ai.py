@@ -93,11 +93,16 @@ class Claude:
             ans = [a for a in ans if a in options]
         return (ans or None), bool(data["confident"] and ans)
 
-    def cover_letter(self, job: dict, jd: str) -> str | None:
+    def cover_letter(self, job: dict, jd: str, fit: list[str] | None = None) -> str | None:
         prompt = (
             f"Write a cover letter for the {job['title']} internship at {job['company']}.\n"
             f"<job_description>\n{jd[:15000]}\n</job_description>\n"
             "250-350 words, plain text, no placeholders, no date/address header. Start with 'Dear Hiring Team,' and "
-            "end with the applicant's name. Be concrete: connect 2-3 real items from the resume to this role."
+            "end with the applicant's name. Be concrete: connect 2-3 real items from the resume and profile to this role."
         )
+        if fit:
+            prompt += (
+                f"\nThe description mentions {', '.join(fit)}. Where the applicant has real hands-on experience with "
+                "these, lead with it."
+            )
         return self._call(prompt, "medium")

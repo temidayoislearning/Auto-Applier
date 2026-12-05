@@ -21,21 +21,62 @@ def cmd_init(args):
 def cmd_discover(args):
     cfg = config.load()
     con = db.connect()
-    print("Fetching listings...")
+    s = cfg["search"]
+
+    print("Fetching internship listings...")
     listings = sources.fetch_listings()
-    allowed = set(cfg["search"].get("ats") or ["greenhouse", "lever", "ashby"])
-    new = auto = manual = 0
+    allowed = set(s.get("ats") or ["greenhouse", "lever", "ashby"])
+    found = new = 0
     for job in listings:
-        if not sources.matches(job, cfg["search"]):
+        if not sources.matches(job, s):
             continue
+        ranked = sources.score(job, s)
+        if ranked is None:
+            continue
+        found += 1
         job["ats"] = sources.detect_ats(job["url"])
         status = "queued" if job["ats"] in allowed else "manual"
-        if db.upsert_job(con, job, status):
-            new += 1
-            auto += status == "queued"
-            manual += status == "manual"
+        new += db.upsert_job(con, job, status, *ranked)
     con.commit()
-    print(f"{len(listings)} listings scanned, {new} new matches: {auto} queued for the bot, {manual} need manual applying.")
+    print(f"  {len(listings)} listings scanned: {found} match ({new} new).")
+
+    r = cfg.get("research") or {}
+    if r.get("enabled"):
+        from . import research
+
+        print("Fetching NSF REU research programs...")
+        try:
+            awards = research.fetch_reu_sites(r.get("summer", 2027))
+        except Exception as e:
+            print(f"  [warn] NSF search failed: {e}")
+            awards = []
+        rfound = rnew = 0
+        for a in awards:
+            ranked = research.score(a, r)
+            if ranked is None:
+                continue
+            rfound += 1
+            rnew += db.upsert_job(con, research.to_job(a, r.get("summer", 2027)), "research", *ranked)
+        con.commit()
+        print(f"  {len(awards)} REU sites running that summer: {rfound} match your fields ({rnew} new).")
+
+    print("\nTop matches (python -m applier list for more):")
+    _print_rows(con.execute(
+        "SELECT * FROM jobs WHERE status IN ('queued','manual','research') ORDER BY score DESC LIMIT 15"
+    ).fetchall(), urls=False)
+
+
+def _print_rows(rows, urls: bool):
+    for r in rows:
+        locs = ", ".join(json.loads(r["locations"]))[:24]
+        print(f"{r['id'][:12]:12} {r['score'] or 0:>4} {r['status']:12} {r['ats']:10} "
+              f"{r['company'][:22]:22} {r['title'][:44]:44} {locs}")
+        if r["why"]:
+            print(f"{'':17}{r['why']}")
+        if r["note"]:
+            print(f"{'':17}{r['note']}")
+        if urls:
+            print(f"{'':17}{r['url']}")
 
 
 def cmd_list(args):
@@ -45,12 +86,9 @@ def cmd_list(args):
     if args.status:
         q += " WHERE status=?"
         params = (args.status,)
-    rows = con.execute(q + " ORDER BY date_posted DESC LIMIT ?", (*params, args.limit)).fetchall()
-    for r in rows:
-        locs = ", ".join(json.loads(r["locations"]))[:30]
-        print(f"{r['id'][:8]}  {r['status']:16} {r['ats']:10} {r['company'][:22]:22} {r['title'][:45]:45} {locs}")
-        if args.urls:
-            print(f"          {r['url']}")
+    order = "score DESC, date_posted DESC" if args.sort == "score" else "date_posted DESC"
+    rows = con.execute(f"{q} ORDER BY {order} LIMIT ?", (*params, args.limit)).fetchall()
+    _print_rows(rows, args.urls)
     counts = con.execute("SELECT status, COUNT(*) FROM jobs GROUP BY status").fetchall()
     print("\n" + "  ".join(f"{s}: {n}" for s, n in counts))
 
@@ -99,6 +137,7 @@ def main():
     p.add_argument("--status")
     p.add_argument("--limit", type=int, default=50)
     p.add_argument("--urls", action="store_true")
+    p.add_argument("--sort", choices=["score", "date"], default="score")
     p.set_defaults(fn=cmd_list)
 
     p = sub.add_parser("apply", help="fill (and optionally submit) queued applications")
@@ -110,7 +149,7 @@ def main():
 
     p = sub.add_parser("mark", help="set a job's status by hand")
     p.add_argument("id")
-    p.add_argument("status", choices=["queued", "applied", "skipped", "closed", "manual"])
+    p.add_argument("status", choices=["queued", "applied", "skipped", "closed", "manual", "research"])
     p.add_argument("--note")
     p.set_defaults(fn=cmd_mark)
 

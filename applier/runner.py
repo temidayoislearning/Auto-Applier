@@ -45,7 +45,7 @@ def run(cfg, con, limit: int | None, job_id: str | None, mode: str | None, dry_r
         jobs = con.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchall()
     else:
         jobs = con.execute(
-            "SELECT * FROM jobs WHERE status IN ('queued','needs_review') ORDER BY date_posted DESC"
+            "SELECT * FROM jobs WHERE status IN ('queued','needs_review') ORDER BY score DESC, date_posted DESC"
         ).fetchall()
     if not jobs:
         print("Nothing queued. Run `python -m applier discover` first.")
@@ -88,7 +88,14 @@ def run(cfg, con, limit: int | None, job_id: str | None, mode: str | None, dry_r
         ctx.close()
 
 
+def fit_hits(cfg, jd: str) -> list[str]:
+    """Which of your `fit_keywords` (prototyping, CAD, sensors...) the job description mentions."""
+    words = cfg["search"].get("fit_keywords") or []
+    return [w for w in words if re.search(rf"\b{re.escape(w.lower())}", jd.lower())]
+
+
 def apply_one(page, cfg, con, claude, job, mode, dry_run, shots, logs) -> str:
+    jd = ""
     try:
         page.goto(job["url"], wait_until="domcontentloaded", timeout=45000)
         page.wait_for_timeout(1500)
@@ -106,6 +113,12 @@ def apply_one(page, cfg, con, claude, job, mode, dry_run, shots, logs) -> str:
         db.set_status(con, job["id"], "failed", str(e)[:200])
         return f"failed to load: {e}"
 
+    if not jd:
+        jd = page.inner_text("body")[:20000]
+    fit = fit_hits(cfg, jd)
+    print(f"    priority: {job.get('why') or '-'} (score {job.get('score', 0)})")
+    print(f"    fit keywords in description: {', '.join(fit) if fit else 'none'}")
+
     letter_cache: dict = {}
 
     def cover_letter(as_file: bool):
@@ -113,7 +126,7 @@ def apply_one(page, cfg, con, claude, job, mode, dry_run, shots, logs) -> str:
             return None
         if "text" not in letter_cache:
             print("    writing cover letter...")
-            letter_cache["text"] = claude.cover_letter(job, jd)
+            letter_cache["text"] = claude.cover_letter(job, jd, fit)
         text = letter_cache["text"]
         if not text or not as_file:
             return text

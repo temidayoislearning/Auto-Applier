@@ -42,19 +42,85 @@ answers:
 
 search:
   terms: ["Summer 2027"]           # matches the `terms` field on listings
-  # Listing categories: Software, Software Engineering, Hardware, AI/ML/Data, Quant, Product. Empty list = any.
-  categories: ["Software", "Software Engineering", "Hardware", "AI/ML/Data"]
-  # Title must contain one of these (matched at word starts: "engineer" also matches "Engineering").
-  title_include: ["engineer", "develop", "software", "swe", "sde", "firmware", "embedded", "programmer"]
-  title_exclude: ["phd", "ph.d", "master", "mba", "graduate", "data scientist", "data analyst", "analyst",
-                  "research scientist", "product manager", "sales", "marketing"]
+  categories: []                   # Software, Hardware, AI/ML/Data, Quant, Product... empty = any (priorities decide)
+  require_undergrad: true          # drop postings open only to Master's / PhD / MBA students
   us_only: true                    # drop postings whose locations are all outside the US
-  locations: []                    # substring match, e.g. ["NYC", "Boston", "Remote"]; empty = anywhere
+  locations: []                    # hard location filter (substring match); empty = anywhere
   needs_sponsorship: false         # true drops postings that say no sponsorship / citizens only
-  max_age_days: 60
+  max_age_days: 120
   exclude_companies: []
+  title_exclude: ["phd", "ph.d", "master", "mba", "graduate", "analyst", "data scientist", "research scientist",
+                  "product manager", "sales", "marketing", "quant", "finance", "accounting", "business"]
   # Only ATSs the bot can fill. Others are saved with status "manual".
   ats: ["greenhouse", "lever", "ashby"]
+
+  # Ranking. A title must match at least one group (keywords match at word starts:
+  # "robot" matches "Robotics"). The highest group's score counts, plus any bonuses.
+  priorities:
+    - name: Robotics & mechatronics
+      score: 100
+      keywords: ["robot", "mechatron", "automation engineer", "controls engineer", "control systems", "autonom",
+                 "motion control", "manipulation"]
+    - name: Embedded & hardware
+      score: 85
+      keywords: ["embedded", "firmware", "hardware", "electrical", "electronic", "circuit", "pcb", "fpga",
+                 "power electronics"]
+    - name: Prototyping & test
+      score: 70
+      keywords: ["mechanical", "product development", "prototyp", "test engineer", "hardware test", "validation",
+                 "design engineer", "manufacturing engineer", "systems engineer", "r&d", "research and development"]
+    - name: Medical devices
+      score: 60
+      keywords: ["medical device", "medtech", "biomedical", "medical", "device engineer"]
+    - name: Physics / STEM / research
+      score: 50
+      keywords: ["physics", "physicist", "optic", "photonic", "quantum", "stem", "research intern",
+                 "research assistant", "fellow", "scholar", "laboratory", "lab intern"]
+    - name: Software
+      score: 35
+      keywords: ["software", "developer", "swe", "sde", "programmer", "development engineer"]
+  bonuses:
+    - name: hands-on software (robotics/sensors/devices)
+      score: 20
+      only_for: ["Software"]           # only boosts titles that landed in the Software group
+      keywords: ["sensor", "test automation", "device", "control", "embedded", "autonom", "robot"]
+    - name: open to first/second-year students
+      score: 30
+      keywords: ["freshman", "freshmen", "sophomore", "first-year", "first year", "second-year", "second year",
+                 "early career", "explore", "underclass", "rising"]
+    - name: NJ / NY
+      score: 12                        # small on purpose: re-orders within a priority group, not across groups
+      locations: [", NJ", "New Jersey", ", NY", "NYC", "New York"]
+  # Checked against the full job description while applying; matches are printed
+  # and the cover letter leads with your experience in them.
+  fit_keywords: ["prototyp", "motor control", "motor", "sensor", "CAD", "SolidWorks", "Fusion 360",
+                 "hardware test", "3D print", "Arduino", "Raspberry Pi", "microcontroller", "solder", "mechatron"]
+
+# NSF REU sites: paid summer research programs at universities. Many accept first-years.
+# They're saved with status "research"; you apply on each program's site (usually NSF ETAP).
+research:
+  enabled: true
+  summer: 2027
+  fields:
+    - name: Robotics & embedded research
+      score: 100
+      keywords: ["robot", "mechatron", "autonom", "cyber-physical", "embedded", "sensor"]
+    - name: Physics & astronomy research
+      score: 90
+      keywords: ["physics", "astronom", "astrophysic", "optic", "photonic", "quantum"]
+    - name: Engineering research
+      score: 80
+      keywords: ["electrical", "mechanical", "engineering", "manufacturing", "materials", "nano"]
+    - name: Computer science research
+      score: 70
+      keywords: ["computer science", "computing", "computational", "software", "artificial intelligence",
+                 "machine learning"]
+  early_bonus: 15
+  exclude_keywords: ["community college", "veteran", "teacher", "high school"]  # programs limited to other groups
+  early_keywords: ["first-year", "first year", "freshm", "sophomore",
+                   "prior research experience is not required", "no prior research"]
+  preferred_states: ["NJ", "NY"]
+  state_bonus: 12
 
 apply:
   # review: bot fills the form, YOU check it and click submit (recommended).
